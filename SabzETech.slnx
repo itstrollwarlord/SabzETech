@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="SabzETech.Tests/SabzETech.Tests.csproj" Id="3a7f18c8-5bec-40e7-a9c5-356af04d7825" />
+  <Project Path="SabzETech/SabzETech.csproj" />
+</Solution>
