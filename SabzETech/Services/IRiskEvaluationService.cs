@@ -5,7 +5,6 @@ namespace SabzETech.Services
 {
     public interface IRiskEvaluationService
     {
-        Task EvaluateAndRecordRisksAsync(SensorReading reading);
-        Task EvaluateReadingAsync(SensorReading reading, MonitoringStation monitoringStation);
+        Task EvaluateAndRecordRisksAsync(SensorReading reading, MonitoringStation? preloadedStation = null);
     }
 }

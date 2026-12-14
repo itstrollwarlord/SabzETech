@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using System.Collections.Generic;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
 using SabzETech.DTOs;
 using SabzETech.Services;
 
@@ -16,12 +18,9 @@ namespace SabzETech.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAlerts()
+        public async Task<ActionResult<IEnumerable<AlertResponseDto>>> GetAlerts()
         {
-            var alerts = await _context.Alerts
-                .AsNoTracking()
-                .ToListAsync();
-
+            var alerts = await _alertService.GetAlertHistoryAsync(100);
             return Ok(alerts);
         }
 

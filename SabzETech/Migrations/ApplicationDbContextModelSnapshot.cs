@@ -100,7 +100,7 @@ namespace SabzETech.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("variety")
+                    b.Property<string>("Variety")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
@@ -119,12 +119,15 @@ namespace SabzETech.Migrations
 
                     b.Property<string>("DeviceCode")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<long>("MonitoringStationId")
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DeviceCode")
+                        .IsUnique();
 
                     b.HasIndex("MonitoringStationId");
 
@@ -139,7 +142,7 @@ namespace SabzETech.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
-                    b.Property<DateTime>("CapturedAt")
+                    b.Property<DateTime>("AnalyzedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<double>("ConfidenceScore")
@@ -186,6 +189,10 @@ namespace SabzETech.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("StationCode")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<long>("UserId")
                         .HasColumnType("bigint");
 
@@ -225,6 +232,9 @@ namespace SabzETech.Migrations
                     b.Property<double>("PHlevel")
                         .HasColumnType("float");
 
+                    b.Property<DateTime>("ReceivedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<double>("SoilMoisture")
                         .HasColumnType("float");
 
@@ -233,7 +243,8 @@ namespace SabzETech.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DeviceId");
+                    b.HasIndex("DeviceId", "Timestamp")
+                        .IsUnique();
 
                     b.ToTable("SensorReadings");
                 });

@@ -1,8 +1,9 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using SabzETech.Controllers;
 using SabzETech.Data;
-using SabzETech.DTOs;
 using SabzETech.Models;
 using SabzETech.Services;
 using Xunit;
@@ -26,13 +27,16 @@ namespace SabzETech.Tests
             // 1. ARRANGE
             using var context = GetInMemoryDbContext();
             var riskService = new RiskEvaluationService(context);
-            var controller = new SensorReadingsController(context, riskService);
+            var controller = new SensorReadingsController(
+                context,
+                riskService,
+                NullLogger<SensorReadingsController>.Instance);
 
             // 2. ACT
             var response = await controller.GetLatestReading("ESP32-NONEXISTENT");
 
             // 3. ASSERT
-            Assert.IsType<NotFoundObjectResult>(response.Result);
+            Assert.IsType<NotFoundObjectResult>(response);
         }
 
         [Fact]
@@ -54,16 +58,26 @@ namespace SabzETech.Tests
             await context.SaveChangesAsync();
 
             var riskService = new RiskEvaluationService(context);
-            var controller = new SensorReadingsController(context, riskService);
+            var controller = new SensorReadingsController(
+                context,
+                riskService,
+                NullLogger<SensorReadingsController>.Instance);
 
             // 2. ACT
             var response = await controller.GetLatestReading("ESP32-FIELD-01");
 
             // 3. ASSERT
-            var okResult = Assert.IsType<OkObjectResult>(response.Result);
-            var dto = Assert.IsType<SensorReadingResponseDto>(okResult.Value);
-            Assert.Equal("ESP32-FIELD-01", dto.DeviceCode);
-            Assert.Equal(50.0, dto.SoilMoisture);
+            var okResult = Assert.IsType<OkObjectResult>(response);
+            Assert.NotNull(okResult.Value);
+
+            using var doc = JsonDocument.Parse(JsonSerializer.Serialize(okResult.Value));
+            var root = doc.RootElement;
+
+            Assert.Equal("ESP32-FIELD-01", root.GetProperty("deviceCode").GetString());
+            Assert.Equal(50.0, root.GetProperty("soilMoisture").GetDouble());
+            Assert.True(root.TryGetProperty("activePlant", out _));
+            Assert.True(root.TryGetProperty("thresholds", out _));
+            Assert.True(root.TryGetProperty("statuses", out _));
         }
     }
-} 
+}

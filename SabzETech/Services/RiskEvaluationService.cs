@@ -15,21 +15,27 @@ namespace SabzETech.Services
             _context = context;
         }
 
-        public async Task EvaluateAndRecordRisksAsync(SensorReading reading)
+        public async Task EvaluateAndRecordRisksAsync(SensorReading reading, MonitoringStation? preloadedStation = null)
         {
-            // Fetch Device -> MonitoringStation -> Crop
-            var deviceWithStation = await _context.Devices
-                .Include(d => d.MonitoringStation)
-                .ThenInclude(s => s.Crop)
-                .FirstOrDefaultAsync(d => d.Id == reading.DeviceId);
+            var station = preloadedStation;
 
-            if (deviceWithStation?.MonitoringStation?.Crop == null)
+            if (station?.Crop == null)
+            {
+                var deviceWithStation = await _context.Devices
+                    .Include(d => d.MonitoringStation)
+                    .ThenInclude(s => s.Crop)
+                    .FirstOrDefaultAsync(d => d.Id == reading.DeviceId);
+
+                station = deviceWithStation?.MonitoringStation;
+            }
+
+            if (station?.Crop == null)
             {
                 return;
             }
 
-            var station = deviceWithStation.MonitoringStation;
             var crop = station.Crop;
+            bool hasNewAlerts = false;
 
             // Rule 1: High Fungal Risk (High humidity + high temp + high soil moisture)
             bool isHighHumidity = reading.AirHumidity > crop.MaxHumidity;
@@ -38,14 +44,14 @@ namespace SabzETech.Services
 
             if (isHighHumidity && isWarmTemperature && isElevatedMoisture)
             {
-                var existingFungalAlert = await _context.Alerts
-                    .FirstOrDefaultAsync(a => a.MonitoringStationId == station.Id
-                                           && a.Type == "Fungal Risk"
-                                           && !a.IsResolved);
+                bool existingFungalAlert = await _context.Alerts
+                    .AnyAsync(a => a.MonitoringStationId == station.Id
+                                && a.Type == "Fungal Risk"
+                                && !a.IsResolved);
 
-                if (existingFungalAlert == null)
+                if (!existingFungalAlert)
                 {
-                    var alert = new Alert
+                    _context.Alerts.Add(new Alert
                     {
                         MonitoringStationId = station.Id,
                         Type = "Fungal Risk",
@@ -53,24 +59,22 @@ namespace SabzETech.Services
                         Message = $"High fungal risk detected for {crop.Name} at station '{station.Name}'. Combined temperature, humidity, and moisture bounds exceeded.",
                         IsResolved = false,
                         CreatedAt = DateTime.UtcNow
-                    };
-
-                    _context.Alerts.Add(alert);
-                    await _context.SaveChangesAsync();
+                    });
+                    hasNewAlerts = true;
                 }
             }
 
             // Rule 2: Drought / Low Soil Moisture Risk
             if (reading.SoilMoisture < crop.MinSoilMoisture)
             {
-                var existingDroughtAlert = await _context.Alerts
-                    .FirstOrDefaultAsync(a => a.MonitoringStationId == station.Id
-                                           && a.Type == "Drought Risk"
-                                           && !a.IsResolved);
+                bool existingDroughtAlert = await _context.Alerts
+                    .AnyAsync(a => a.MonitoringStationId == station.Id
+                                && a.Type == "Drought Risk"
+                                && !a.IsResolved);
 
-                if (existingDroughtAlert == null)
+                if (!existingDroughtAlert)
                 {
-                    var alert = new Alert
+                    _context.Alerts.Add(new Alert
                     {
                         MonitoringStationId = station.Id,
                         Type = "Drought Risk",
@@ -78,18 +82,15 @@ namespace SabzETech.Services
                         Message = $"Low soil moisture detected ({reading.SoilMoisture}%) for {crop.Name} at station '{station.Name}'. Irrigation required.",
                         IsResolved = false,
                         CreatedAt = DateTime.UtcNow
-                    };
-
-                    _context.Alerts.Add(alert);
-                    await _context.SaveChangesAsync();
+                    });
+                    hasNewAlerts = true;
                 }
             }
-        }
 
-        public async Task EvaluateReadingAsync(SensorReading reading, MonitoringStation monitoringStation)
-        {
-            // Delegate directly to production logic or evaluate via linked entity
-            await EvaluateAndRecordRisksAsync(reading);
+            if (hasNewAlerts)
+            {
+                await _context.SaveChangesAsync();
+            }
         }
     }
 }
